@@ -310,12 +310,12 @@ textarea:focus-visible {
 /* Compact checklist row */
 .loi-line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px 48px;
+  grid-template-columns: minmax(0, 1fr) 56px 56px;
   align-items: center;
-  min-height: 52px;
+  min-height: 60px;
   border-bottom: 1px solid #edf0f3;
-  gap: 4px;
-  padding: 4px 0;
+  gap: 6px;
+  padding: 6px 0;
 }
 
 .loi-line:last-child {
@@ -323,36 +323,47 @@ textarea:focus-visible {
 }
 
 .loi-line-return {
-  grid-template-columns: minmax(0, 1fr) 52px;
+  grid-template-columns: minmax(0, 1fr) 64px;
 }
 
 .loi-tick {
-  width: 40px;
-  height: 40px;
+  width: 50px;
+  height: 50px;
   margin: 0 auto;
-  border-radius: 10px;
+  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 19px;
+  font-size: 25px;
+  line-height: 1;
   font-weight: 700;
-  color: #8996a5;
-  background: transparent;
-  border: 0;
+  color: #7b8a9b;
+  background: #f5f7fa;
+  border: 1.5px solid #d5dee8;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 80ms ease, background-color 100ms ease, border-color 100ms ease;
 }
 
 .loi-tick:hover {
-  background: #f1f5f9;
+  background: #eaf0f6;
+  border-color: #bcc9d8;
+}
+
+.loi-tick:active {
+  transform: scale(0.93);
 }
 
 .loi-tick.done {
-  color: #16866a;
-  background: #e0f3eb;
+  color: #117a5e;
+  background: #d8f2e7;
+  border-color: #6bc4a6;
 }
 
 .loi-tick.short {
   color: #b42336;
-  background: #ffe8e9;
+  background: #ffe5e7;
+  border-color: #f3a6ae;
 }
 
 /* Issue compact card */
