@@ -93,32 +93,17 @@ export async function DELETE(req: NextRequest) {
       throw new ApiHttpError("NOT_FOUND", "Không tìm thấy nhân viên.", 404);
     }
 
+    // Chuyển tham chiếu bắt buộc (NOT NULL FK) sang người thực hiện xóa để xóa cứng nhân sự
+    await Promise.all([
+      supabase.from("tasks").update({ created_by: actor.id }).eq("created_by", id),
+      supabase.from("task_events").update({ actor_id: actor.id }).eq("actor_id", id),
+      supabase.from("inventory_movements").update({ actor_id: actor.id }).eq("actor_id", id),
+      supabase.from("mutation_receipts").delete().eq("actor_id", id),
+    ]);
+
     const { error } = await supabase.from("employees").delete().eq("id", id);
     if (error) {
-      // Nếu nhân viên đã có lịch sử thao tác (ràng buộc khóa ngoại), chuyển sang ngừng hoạt động
-      await supabase
-        .from("employees")
-        .update({ active: false })
-        .eq("id", id);
-      await supabase
-        .from("employee_locations")
-        .delete()
-        .eq("employee_id", id);
-
-      await writeActivityLog({
-        actorId: actor.id,
-        entityType: "employee",
-        entityId: id,
-        action: "DEACTIVATED_ON_DELETE",
-        before,
-        after: { ...before, active: false },
-      });
-
-      return jsonOk({
-        deleted: false,
-        deactivated: true,
-        message: "Nhân sự đã có lịch sử nên đã chuyển sang ngừng hoạt động và gỡ phân công.",
-      });
+      throw new ApiHttpError("INTERNAL", "Không thể xóa nhân sự.", 500);
     }
 
     await writeActivityLog({
@@ -130,7 +115,7 @@ export async function DELETE(req: NextRequest) {
       after: null,
     });
 
-    return jsonOk({ deleted: true });
+    return jsonOk({ deleted: true, message: "Đã xóa nhân sự." });
   } catch (err) {
     return handleApiError(err);
   }

@@ -104,28 +104,13 @@ export async function DELETE(req: NextRequest) {
       throw new ApiHttpError("NOT_FOUND", "Không tìm thấy ca bán.", 404);
     }
 
+    // Xóa sạch các checklist gắn với ca này và gỡ shift_id trên tasks để xóa cứng ca bán
+    await supabase.from("tasks").update({ shift_id: null }).eq("shift_id", id);
+    await supabase.from("checklists").delete().eq("shift_id", id);
+
     const { error } = await supabase.from("shift_schedules").delete().eq("id", id);
     if (error) {
-      // Nếu ca bán đã gắn với checklist lịch sử, tự tắt ca bán thay vì xóa cứng
-      await supabase
-        .from("shift_schedules")
-        .update({ active: false })
-        .eq("id", id);
-
-      await writeActivityLog({
-        actorId: actor.id,
-        entityType: "shift_schedule",
-        entityId: id,
-        action: "DEACTIVATED_ON_DELETE",
-        before,
-        after: { ...before, active: false },
-      });
-
-      return jsonOk({
-        deleted: false,
-        deactivated: true,
-        message: "Ca bán đã có danh sách lịch sử nên đã chuyển sang trạng thái tắt.",
-      });
+      throw new ApiHttpError("INTERNAL", "Không thể xóa ca bán.", 500);
     }
 
     await writeActivityLog({
@@ -137,7 +122,7 @@ export async function DELETE(req: NextRequest) {
       after: null,
     });
 
-    return jsonOk({ deleted: true });
+    return jsonOk({ deleted: true, message: "Đã xóa ca bán." });
   } catch (err) {
     return handleApiError(err);
   }

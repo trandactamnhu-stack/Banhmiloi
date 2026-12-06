@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useOperationalContext } from "@/components/AppProvider";
 import { apiFetch } from "@/lib/client/api";
-import type { ShiftSchedule } from "@/lib/domain/types";
 
 export function SettingsView() {
   const { context, actorId, refetchContext } = useOperationalContext();
@@ -106,18 +105,6 @@ export function SettingsView() {
   const locations = context?.locations ?? [];
   const empLocs = context?.employeeLocations ?? [];
 
-  const handleToggleShift = (s: ShiftSchedule) => {
-    upsertShiftMutation.mutate({
-      id: s.id,
-      name: s.name,
-      startLocal: s.start_local.slice(0, 5),
-      endLocal: s.end_local.slice(0, 5),
-      active: !s.active,
-      remindBeforeMinutes: s.remind_before_minutes,
-      sortOrder: s.sort_order,
-    });
-  };
-
   return (
     <div className="space-y-3">
       <div>
@@ -153,27 +140,18 @@ export function SettingsView() {
                     : ""}
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleToggleShift(s)}
-                  className={`loi-badge border-0 ${s.active ? "loi-badge-ok" : "loi-badge-neutral"}`}
-                >
-                  {s.active ? "Đang bật" : "Đang tắt"}
-                </button>
-                <button
-                  type="button"
-                  disabled={deleteShiftMutation.isPending}
-                  onClick={() => {
-                    if (window.confirm(`Xóa ca bán "${s.name}"?`)) {
-                      deleteShiftMutation.mutate(s.id);
-                    }
-                  }}
-                  className="loi-badge loi-badge-urgent border-0"
-                >
-                  Xóa
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={deleteShiftMutation.isPending}
+                onClick={() => {
+                  if (window.confirm(`Xóa vĩnh viễn ca bán "${s.name}"?`)) {
+                    deleteShiftMutation.mutate(s.id);
+                  }
+                }}
+                className="loi-badge loi-badge-urgent border-0"
+              >
+                Xóa
+              </button>
             </div>
           ))}
         </div>
@@ -249,36 +227,20 @@ export function SettingsView() {
                     <strong className="text-[14px]">{emp.display_name}</strong>
                     {emp.is_coordinator && <span className="loi-badge">Điều phối</span>}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  {emp.id !== actorId && (
                     <button
                       type="button"
-                      onClick={() =>
-                        updateEmployeeMutation.mutate({
-                          id: emp.id,
-                          active: !emp.active,
-                        })
-                      }
-                      className={`loi-badge border-0 ${
-                        emp.active ? "loi-badge-ok" : "loi-badge-neutral"
-                      }`}
+                      disabled={deleteEmployeeMutation.isPending}
+                      onClick={() => {
+                        if (window.confirm(`Xóa vĩnh viễn nhân sự "${emp.display_name}"?`)) {
+                          deleteEmployeeMutation.mutate(emp.id);
+                        }
+                      }}
+                      className="loi-badge loi-badge-urgent border-0"
                     >
-                      {emp.active ? "Đang hoạt động" : "Ngừng hoạt động"}
+                      Xóa
                     </button>
-                    {emp.id !== actorId && (
-                      <button
-                        type="button"
-                        disabled={deleteEmployeeMutation.isPending}
-                        onClick={() => {
-                          if (window.confirm(`Xóa nhân sự "${emp.display_name}"?`)) {
-                            deleteEmployeeMutation.mutate(emp.id);
-                          }
-                        }}
-                        className="loi-badge loi-badge-urgent border-0"
-                      >
-                        Xóa
-                      </button>
-                    )}
-                  </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-3 text-xs text-[#596779]">
