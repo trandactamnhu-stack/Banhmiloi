@@ -721,33 +721,20 @@ export function TasksView() {
             </div>
           </div>
 
-          <div className={isHoangStaff ? "" : "grid grid-cols-2 gap-2"}>
-            <div>
-              <label className="loi-muted block mb-1">Ca liên quan</label>
-              <select
-                value={shiftId || activeShifts[0]?.id || ""}
-                onChange={(e) => setShiftId(e.target.value)}
-                className="loi-select w-full"
-              >
-                <option value="">Không gắn ca</option>
-                {activeShifts.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {!isHoangStaff && (
-              <div>
-                <label className="loi-muted block mb-1">ETA dự kiến</label>
-                <input
-                  type="datetime-local"
-                  value={etaLocal}
-                  onChange={(e) => setEtaLocal(e.target.value)}
-                  className="loi-input w-full text-xs"
-                />
-              </div>
-            )}
+          <div>
+            <label className="loi-muted block mb-1">Ca liên quan</label>
+            <select
+              value={shiftId || activeShifts[0]?.id || ""}
+              onChange={(e) => setShiftId(e.target.value)}
+              className="loi-select w-full"
+            >
+              <option value="">Không gắn ca</option>
+              {activeShifts.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           {!isHoangStaff && (
@@ -868,18 +855,6 @@ export function TasksView() {
                   </div>
                 </div>
 
-                {!isSangKitchen && (
-                  <div>
-                    <label className="loi-muted block mb-1">ETA dự kiến (giờ VN)</label>
-                    <input
-                      type="datetime-local"
-                      value={editEtaLocal}
-                      onChange={(e) => setEditEtaLocal(e.target.value)}
-                      className="loi-input w-full"
-                    />
-                  </div>
-                )}
-
                 <div>
                   <label className="loi-muted block mb-1">Phương án xử lý</label>
                   <input
@@ -890,44 +865,28 @@ export function TasksView() {
                   />
                 </div>
 
-                {!isSangKitchen && (
-                  <div>
-                    <label className="loi-muted block mb-1">Lý do nếu ETA vượt hạn ca</label>
-                    <input
-                      type="text"
-                      value={editEtaReason}
-                      onChange={(e) => setEditEtaReason(e.target.value)}
-                      className="loi-input w-full"
-                    />
-                  </div>
-                )}
-
                 <button
                   type="submit"
                   disabled={updateMutation.isPending}
                   className="loi-btn-primary w-full"
                 >
-                  {updateMutation.isPending
-                    ? "Đang lưu..."
-                    : isSangKitchen
-                      ? "Lưu cập nhật"
-                      : "Lưu điều phối & ETA"}
+                  {updateMutation.isPending ? "Đang lưu..." : "Lưu cập nhật"}
                 </button>
               </form>
             )}
 
             {/* Status transitions */}
             <div className="pt-2 border-t border-[#edf0f3] space-y-2">
-              {(!isSangKitchen || needsAltConfirm) && (
+              {needsAltConfirm && (
                 <>
                   <label className="loi-muted block">
-                    Kết quả thực tế / Lý do hủy hoặc phương án thay thế
+                    Ghi chú phương án thay thế
                   </label>
                   <input
                     type="text"
                     value={resolutionNote}
                     onChange={(e) => setResolutionNote(e.target.value)}
-                    placeholder="Ghi kết quả xử lý..."
+                    placeholder="Ghi rõ phương án thay thế..."
                     className="loi-input w-full"
                   />
                 </>
