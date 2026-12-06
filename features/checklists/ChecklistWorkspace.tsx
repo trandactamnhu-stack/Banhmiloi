@@ -51,6 +51,7 @@ export function ChecklistWorkspace({ direction }: Props) {
 
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerInfo, setBannerInfo] = useState<string | null>(null);
+  const [pendingSteps, setPendingSteps] = useState<Record<string, boolean>>({});
 
   // Add item modal state
   const [showAdd, setShowAdd] = useState(searchParams.get("add") === "1");
@@ -335,7 +336,12 @@ export function ChecklistWorkspace({ direction }: Props) {
       expectedItemVersion: number;
       requestId: string;
     }) =>
-      apiFetch(`/api/checklist-items/${payload.checklistItemId}/steps/${payload.step}`, {
+      apiFetch<{
+        ok: boolean;
+        step?: ChecklistStep;
+        task_id?: string | null;
+        task_created?: boolean;
+      }>(`/api/checklist-items/${payload.checklistItemId}/steps/${payload.step}`, {
         method: "PATCH",
         actorId,
         body: {
@@ -349,16 +355,111 @@ export function ChecklistWorkspace({ direction }: Props) {
           requestId: payload.requestId,
         },
       }),
-    onSuccess: () => {
+    onMutate: async (payload) => {
+      const stepKey = `${payload.checklistItemId}:${payload.step}`;
+      setPendingSteps((prev) => ({ ...prev, [stepKey]: true }));
+      await queryClient.cancelQueries({ queryKey: checklistQueryKey });
+
+      const previousData = queryClient.getQueryData<{ checklist: ChecklistView | null }>(
+        checklistQueryKey
+      );
+
+      // Cập nhật giao diện tức thì (0ms) — sẽ tự hoàn tác ngay nếu server báo lỗi hoặc mất mạng
+      queryClient.setQueryData<{ checklist: ChecklistView | null }>(
+        checklistQueryKey,
+        (old) => {
+          if (!old?.checklist) return old;
+          return {
+            checklist: {
+              ...old.checklist,
+              items: old.checklist.items.map((it) => {
+                if (it.id !== payload.checklistItemId) return it;
+                const prevStep = it.steps[payload.step];
+                if (!prevStep) return it;
+                return {
+                  ...it,
+                  needs_recheck: payload.state === "PENDING" ? it.needs_recheck : false,
+                  steps: {
+                    ...it.steps,
+                    [payload.step]: {
+                      ...prevStep,
+                      state: payload.state,
+                      actual_qty: payload.state === "PENDING" ? null : payload.actualQty,
+                      location_note: payload.state === "PENDING" ? null : payload.locationNote,
+                      note: payload.note,
+                      confirmed_by: payload.state === "PENDING" ? null : actorId,
+                      confirmed_by_name:
+                        payload.state === "PENDING" ? null : actor?.display_name ?? null,
+                      confirmed_at:
+                        payload.state === "PENDING" ? null : new Date().toISOString(),
+                    },
+                  },
+                };
+              }),
+            },
+          };
+        }
+      );
+
+      return { previousData, stepKey };
+    },
+    onSuccess: (res, payload) => {
       setDetailItemId(null);
       setBannerError(null);
-      void queryClient.invalidateQueries({ queryKey: checklistQueryKey });
+
+      // Đồng bộ trực tiếp version & dữ liệu thật từ server vào cache (không cần tải lại cả danh sách)
+      if (res?.step) {
+        const serverStep = res.step;
+        queryClient.setQueryData<{ checklist: ChecklistView | null }>(
+          checklistQueryKey,
+          (old) => {
+            if (!old?.checklist) return old;
+            return {
+              checklist: {
+                ...old.checklist,
+                items: old.checklist.items.map((it) => {
+                  if (it.id !== payload.checklistItemId) return it;
+                  const existing = it.steps[payload.step];
+                  return {
+                    ...it,
+                    open_shortage_task_id:
+                      payload.state === "SHORT" && res.task_id
+                        ? res.task_id
+                        : it.open_shortage_task_id,
+                    steps: {
+                      ...it.steps,
+                      [payload.step]: {
+                        ...(existing ?? serverStep),
+                        ...serverStep,
+                        actual_qty:
+                          serverStep.actual_qty !== null ? Number(serverStep.actual_qty) : null,
+                        version: Number(serverStep.version),
+                        confirmed_by_name:
+                          serverStep.state === "PENDING"
+                            ? null
+                            : actor?.display_name ?? existing?.confirmed_by_name ?? null,
+                      },
+                    },
+                  };
+                }),
+              },
+            };
+          }
+        );
+      } else {
+        void queryClient.invalidateQueries({ queryKey: checklistQueryKey });
+      }
+
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard-inventory-low"] });
       void queryClient.invalidateQueries({ queryKey: ["inventory"] });
       void queryClient.invalidateQueries({ queryKey: ["tasks"] });
     },
-    onError: (err) => {
+    onError: (err, _payload, ctx) => {
+      // Hoàn tác giao diện ngay lập tức nếu backend chưa xác nhận
+      if (ctx?.previousData) {
+        queryClient.setQueryData(checklistQueryKey, ctx.previousData);
+      }
       if (err instanceof ApiClientError && err.status === 409) {
         setBannerError(
           `${err.message} Hệ thống đã tải lại dữ liệu mới nhất — vui lòng kiểm tra lại.`
@@ -366,6 +467,15 @@ export function ChecklistWorkspace({ direction }: Props) {
         void refetch();
       } else {
         setBannerError(err instanceof Error ? err.message : "Thao tác chưa được lưu.");
+      }
+    },
+    onSettled: (_data, _err, _payload, ctx) => {
+      if (ctx?.stepKey) {
+        setPendingSteps((prev) => {
+          const next = { ...prev };
+          delete next[ctx.stepKey];
+          return next;
+        });
       }
     },
   });
@@ -872,7 +982,7 @@ export function ChecklistWorkspace({ direction }: Props) {
                         ) : (
                           <button
                             type="button"
-                            disabled={stepMutation.isPending}
+                            disabled={Boolean(pendingSteps[`${item.id}:PREPARE`])}
                             aria-label={`Soạn ${item.name_snapshot}`}
                             onClick={() => handleQuickTick(item, "PREPARE", prep)}
                             className={`loi-tick ${
@@ -881,7 +991,7 @@ export function ChecklistWorkspace({ direction }: Props) {
                                 : prep.state === "SHORT"
                                   ? "short"
                                   : ""
-                            }`}
+                            } ${pendingSteps[`${item.id}:PREPARE`] ? "opacity-60" : ""}`}
                           >
                             {prep.state === "DONE" ? "✓" : prep.state === "SHORT" ? "!" : "○"}
                           </button>
@@ -893,7 +1003,7 @@ export function ChecklistWorkspace({ direction }: Props) {
                       {direction === "OUTBOUND" && pickup && (
                         <button
                           type="button"
-                          disabled={stepMutation.isPending}
+                          disabled={Boolean(pendingSteps[`${item.id}:PICKUP`])}
                           aria-label={`Lấy ${item.name_snapshot}`}
                           onClick={() => handleQuickTick(item, "PICKUP", pickup)}
                           className={`loi-tick ${
@@ -902,7 +1012,7 @@ export function ChecklistWorkspace({ direction }: Props) {
                               : pickup.state === "SHORT"
                                 ? "short"
                                 : ""
-                          }`}
+                          } ${pendingSteps[`${item.id}:PICKUP`] ? "opacity-60" : ""}`}
                         >
                           {pickup.state === "DONE" ? "✓" : pickup.state === "SHORT" ? "!" : "○"}
                         </button>
@@ -910,7 +1020,7 @@ export function ChecklistWorkspace({ direction }: Props) {
                       {direction === "RETURN" && ret && (
                         <button
                           type="button"
-                          disabled={stepMutation.isPending}
+                          disabled={Boolean(pendingSteps[`${item.id}:RETURN`])}
                           aria-label={`Đem về ${item.name_snapshot}`}
                           onClick={() => handleQuickTick(item, "RETURN", ret)}
                           className={`loi-tick ${
@@ -919,7 +1029,7 @@ export function ChecklistWorkspace({ direction }: Props) {
                               : ret.state === "SHORT"
                                 ? "short"
                                 : ""
-                          }`}
+                          } ${pendingSteps[`${item.id}:RETURN`] ? "opacity-60" : ""}`}
                         >
                           {ret.state === "DONE" ? "✓" : ret.state === "SHORT" ? "!" : "○"}
                         </button>
