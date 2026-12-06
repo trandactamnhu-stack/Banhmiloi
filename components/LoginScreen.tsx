@@ -75,7 +75,7 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="Nhập mã (VD: 01, 02, 06...)"
+                placeholder="Nhập mã nhân viên"
                 className="loi-input w-full pr-14 text-base tracking-widest"
               />
               <button
@@ -100,3 +100,4 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
     </div>
   );
 }
+
