@@ -51,6 +51,7 @@ on conflict (id) do update set
 insert into public.items (id, name, category, unit, source, supplier_name, supplier_phone, supplier_location, note, active) values
   -- Nhóm: Bánh mì (thực phẩm từ Bếp + Bánh mì NCC)
   ('44444444-4444-4444-8444-444444444401', 'Thịt nướng', 'Bánh mì', 'bịch', 'KITCHEN', null, null, null, '', true),
+  ('44444444-4444-4444-8444-444444444439', 'Thịt gà', 'Bánh mì', 'bịch', 'KITCHEN', null, null, null, 'Chỉ bán tại Phước Hải', true),
   ('44444444-4444-4444-8444-444444444402', 'Nước mắm', 'Bánh mì', 'chai', 'KITCHEN', null, null, null, '', true),
   ('44444444-4444-4444-8444-444444444403', 'Sốt thịt', 'Bánh mì', 'chai', 'KITCHEN', null, null, null, '', true),
   ('44444444-4444-4444-8444-444444444404', 'Bơ', 'Bánh mì', 'cont', 'KITCHEN', null, null, null, '', true),
@@ -172,12 +173,13 @@ begin
               -- Khác biệt dụng cụ giữa 2 chi nhánh:
               -- Phước Hải: không có Muỗng bơ
               and (v_branch_id <> v_phuoc_hai or id <> '44444444-4444-4444-8444-444444444438')
-              -- Đất Đỏ: không có Spatula và không có Muỗng lấy thịt
+              -- Đất Đỏ: không có Thịt gà, Spatula và Muỗng lấy thịt
               and (
                 v_branch_id <> v_dat_do
                 or id not in (
                   '44444444-4444-4444-8444-444444444435',
-                  '44444444-4444-4444-8444-444444444436'
+                  '44444444-4444-4444-8444-444444444436',
+                  '44444444-4444-4444-8444-444444444439'
                 )
               )
               -- Đem về không bao gồm hàng NCC (Bánh mì, Nước đá)
