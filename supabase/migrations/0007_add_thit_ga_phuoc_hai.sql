@@ -1,23 +1,35 @@
 -- Lõi Operations — 0007 Add Thịt gà (chỉ Phước Hải - mục Bánh mì, Soạn hàng đi & về; Đất Đỏ không bán)
 
--- 1. Thêm Thịt gà vào Danh mục (nhóm Bánh mì, nguồn Bếp)
-insert into public.items (id, name, category, unit, source, note, active)
-values (
-  '44444444-4444-4444-8444-444444444439',
-  'Thịt gà',
-  'Bánh mì',
-  'bịch',
-  'KITCHEN',
-  'Chỉ bán tại Phước Hải',
-  true
-)
-on conflict (id) do update set
-  name = excluded.name,
-  category = excluded.category,
-  unit = excluded.unit,
-  source = excluded.source,
-  note = excluded.note,
-  active = true;
+-- 1. Thêm hoặc cập nhật Thịt gà (dùng lại ID sẵn có nếu đã tạo trên web trước đó)
+do $$
+declare
+  v_existing_id uuid;
+begin
+  select id into v_existing_id
+  from public.items
+  where lower(trim(name)) = 'thịt gà' and active = true
+  limit 1;
+
+  if v_existing_id is not null then
+    update public.items
+    set category = 'Bánh mì',
+        unit = coalesce(nullif(trim(unit), ''), 'bịch'),
+        source = 'KITCHEN',
+        note = 'Chỉ bán tại Phước Hải'
+    where id = v_existing_id;
+  else
+    insert into public.items (id, name, category, unit, source, note, active)
+    values (
+      '44444444-4444-4444-8444-444444444439',
+      'Thịt gà',
+      'Bánh mì',
+      'bịch',
+      'KITCHEN',
+      'Chỉ bán tại Phước Hải',
+      true
+    );
+  end if;
+end $$;
 
 -- 2. Cập nhật rpc_ensure_checklist: fallback mặc định chỉ đưa Thịt gà vào Phước Hải (không đưa vào Đất Đỏ)
 create or replace function public.rpc_ensure_checklist(
@@ -237,10 +249,12 @@ begin
         -- Đất Đỏ không bán Thịt gà, không có Spatula & Muỗng lấy thịt
         and (
           v_is_phuoc_hai
-          or id not in (
-            '44444444-4444-4444-8444-444444444435',
-            '44444444-4444-4444-8444-444444444436',
-            '44444444-4444-4444-8444-444444444439'
+          or (
+            lower(trim(name)) <> 'thịt gà'
+            and id not in (
+              '44444444-4444-4444-8444-444444444435',
+              '44444444-4444-4444-8444-444444444436'
+            )
           )
         )
         and (p_direction = 'OUTBOUND' or source = 'KITCHEN')
@@ -252,7 +266,7 @@ begin
         end,
         case
           when id = '44444444-4444-4444-8444-444444444401' then 1
-          when id = '44444444-4444-4444-8444-444444444439' then 2
+          when lower(trim(name)) = 'thịt gà' then 2
           when id = '44444444-4444-4444-8444-444444444438' then 35
           when id = '44444444-4444-4444-8444-444444444437' then 99
           else 10
@@ -392,10 +406,20 @@ do $$
 declare
   v_cl record;
   v_ci_id uuid;
-  v_thit_ga_id uuid := '44444444-4444-4444-8444-444444444439';
+  v_thit_ga_id uuid;
+  v_thit_ga_unit text;
   v_req_qty numeric(12,3);
   v_qty_mode text;
 begin
+  select id, unit into v_thit_ga_id, v_thit_ga_unit
+  from public.items
+  where lower(trim(name)) = 'thịt gà' and active = true
+  limit 1;
+
+  if v_thit_ga_id is null then
+    return;
+  end if;
+
   for v_cl in
     select c.id, c.direction
     from public.checklists c
@@ -428,7 +452,7 @@ begin
       v_cl.id,
       v_thit_ga_id,
       'Thịt gà',
-      'bịch',
+      coalesce(v_thit_ga_unit, 'bịch'),
       'KITCHEN',
       v_req_qty,
       v_qty_mode,
@@ -457,3 +481,4 @@ begin
     end if;
   end loop;
 end $$;
+
