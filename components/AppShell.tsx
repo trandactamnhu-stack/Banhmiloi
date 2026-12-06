@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOperationalContext } from "./AppProvider";
+import { LoginScreen } from "./LoginScreen";
 import { Modal } from "./Modal";
 import { apiFetch } from "@/lib/client/api";
 import { formatDateTimeVN } from "@/lib/time/vietnam";
@@ -23,14 +24,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { context, actorId, actor, setActorId, isOnline, isLoading, error, refetchContext } =
-    useOperationalContext();
+  const {
+    context,
+    authenticated,
+    actorId,
+    actor,
+    logout,
+    isOnline,
+    isLoading,
+    error,
+    refetchContext,
+  } = useOperationalContext();
 
   const [bellOpen, setBellOpen] = useState(false);
   const [personOpen, setPersonOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-
-  const activeEmployees = (context?.employees ?? []).filter((e) => e.active);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const { data: notifData } = useQuery<{
     notifications: NotificationRow[];
@@ -103,6 +112,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     phBranchQuery,
     router,
   ]);
+
+  if (!isLoading && !error && !authenticated) {
+    return <LoginScreen onLoggedIn={refetchContext} />;
+  }
 
   return (
     <div className="loi-shell">
@@ -370,36 +383,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </Modal>
 
-      {/* Switch Employee Modal */}
+      {/* Account / Logout Modal */}
       <Modal
         open={personOpen}
-        title="Chọn nhân viên"
+        title="Tài khoản đang đăng nhập"
         onClose={() => setPersonOpen(false)}
       >
-        <div className="space-y-2">
-          {activeEmployees.map((emp) => (
-            <button
-              key={emp.id}
-              type="button"
-              onClick={() => {
-                setActorId(emp.id);
+        <div className="space-y-3">
+          <div className="p-3 rounded-xl bg-[#f4f6f8] flex items-center justify-between">
+            <div>
+              <div className="font-bold text-[15px] text-[#19232d]">
+                {actor?.display_name || "Nhân viên"}
+              </div>
+              <div className="loi-muted">
+                {isHoangPhuocHai
+                  ? "Nhân viên chi nhánh Phước Hải"
+                  : isSangKitchen
+                    ? "Bếp & Chi nhánh Đất Đỏ"
+                    : "Quản lý vận hành"}
+              </div>
+            </div>
+            <span className="loi-badge loi-badge-ok">Đang hoạt động</span>
+          </div>
+
+          <button
+            type="button"
+            disabled={loggingOut}
+            onClick={async () => {
+              setLoggingOut(true);
+              try {
+                await logout();
                 setPersonOpen(false);
-                if (emp.display_name === "Hoàng") {
-                  router.push(`/outbound${phBranchQuery}`);
-                } else if (emp.display_name === "Sang") {
-                  router.push("/outbound");
-                }
-              }}
-              className={`w-full text-left p-3 rounded-xl border flex items-center justify-between ${
-                emp.id === actorId
-                  ? "bg-[#e9f1fa] border-[#246cc4] font-bold text-[#245b90]"
-                  : "bg-white border-[#e8edf0] hover:bg-slate-50"
-              }`}
-            >
-              <span>{emp.display_name}</span>
-              {emp.id === actorId && <span className="loi-badge">Đang chọn</span>}
-            </button>
-          ))}
+              } finally {
+                setLoggingOut(false);
+              }
+            }}
+            className="loi-btn-danger w-full py-2.5"
+          >
+            {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
+          </button>
         </div>
       </Modal>
 

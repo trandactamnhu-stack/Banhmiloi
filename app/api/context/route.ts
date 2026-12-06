@@ -1,11 +1,29 @@
+import type { NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
+import { getOptionalDemoActor } from "@/lib/server/actor";
 import { ApiHttpError, handleApiError, jsonOk } from "@/lib/server/http";
 import { getBusinessDateVN, DEFAULT_TIMEZONE } from "@/lib/time/vietnam";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const currentUser = await getOptionalDemoActor(req);
+
+    // Chưa đăng nhập: không lộ dữ liệu vận hành ra ngoài
+    if (!currentUser) {
+      return jsonOk({
+        authenticated: false,
+        currentUser: null,
+        timezone: DEFAULT_TIMEZONE,
+        today: getBusinessDateVN(),
+        employees: [],
+        locations: [],
+        employeeLocations: [],
+        shifts: [],
+      });
+    }
+
     const supabase = getSupabaseAdmin();
 
     const [empsRes, locsRes, empLocsRes, shiftsRes] = await Promise.all([
@@ -34,13 +52,14 @@ export async function GET() {
       const code = (firstErr as { code?: string }).code || "";
       const hint =
         code === "42P01" || firstErr.message?.includes("does not exist")
-          ? "Chưa chạy đủ 5 file SQL trên Supabase SQL Editor."
+          ? "Chưa chạy đủ file SQL migration trên Supabase SQL Editor."
           : `Lỗi kết nối Supabase (${code || "DB"}): kiểm tra lại SUPABASE_URL và SUPABASE_SERVICE_ROLE_KEY trên Vercel.`;
       throw new ApiHttpError("INTERNAL", hint, 500);
     }
 
     return jsonOk({
-      appMode: process.env.APP_MODE || "demo",
+      authenticated: true,
+      currentUser,
       timezone: DEFAULT_TIMEZONE,
       today: getBusinessDateVN(),
       employees: empsRes.data ?? [],
@@ -52,4 +71,3 @@ export async function GET() {
     return handleApiError(err);
   }
 }
-

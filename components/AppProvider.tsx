@@ -1,7 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import React, { createContext, useContext, useEffect, useState } from "react";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { apiFetch } from "@/lib/client/api";
 import type {
   Employee,
@@ -11,7 +16,8 @@ import type {
 } from "@/lib/domain/types";
 
 interface AppContextData {
-  appMode: string;
+  authenticated: boolean;
+  currentUser: Employee | null;
   timezone: string;
   today: string;
   employees: Employee[];
@@ -22,21 +28,20 @@ interface AppContextData {
 
 interface OperationalContextValue {
   context: AppContextData | null;
+  authenticated: boolean;
   isLoading: boolean;
   error: Error | null;
-  refetchContext: () => void;
+  refetchContext: () => Promise<void>;
   actorId: string;
   actor: Employee | null;
-  setActorId: (id: string) => void;
+  logout: () => Promise<void>;
   isOnline: boolean;
 }
 
 const OperationalContext = createContext<OperationalContextValue | null>(null);
 
-const ACTOR_STORAGE_KEY = "loi_demo_actor_id";
-
 function OperationalProviderInner({ children }: { children: React.ReactNode }) {
-  const [actorId, setActorIdState] = useState<string>("");
+  const queryClient = useQueryClient();
   const [isOnline, setIsOnline] = useState<boolean>(true);
 
   useEffect(() => {
@@ -59,47 +64,31 @@ function OperationalProviderInner({ children }: { children: React.ReactNode }) {
     refetchOnReconnect: true,
   });
 
-  useEffect(() => {
-    if (!data?.employees?.length) return;
-    const activeEmps = data.employees.filter((e) => e.active);
-    const saved =
-      typeof window !== "undefined" ? window.localStorage.getItem(ACTOR_STORAGE_KEY) : null;
-    if (saved && activeEmps.some((e) => e.id === saved)) {
-      setActorIdState(saved);
-    } else if (activeEmps.length > 0 && !actorId) {
-      setActorIdState(activeEmps[0].id);
-    }
-  }, [data, actorId]);
+  const actor = data?.currentUser ?? null;
+  const actorId = actor?.id ?? "";
+  const authenticated = Boolean(data?.authenticated && actor);
 
-  const setActorId = (id: string) => {
-    setActorIdState(id);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(ACTOR_STORAGE_KEY, id);
-      document.cookie = `loi_demo_actor_id=${encodeURIComponent(id)}; path=/; SameSite=Lax`;
-    }
+  const refetchContext = async () => {
+    await refetch();
   };
 
-  useEffect(() => {
-    if (actorId && typeof document !== "undefined") {
-      document.cookie = `loi_demo_actor_id=${encodeURIComponent(actorId)}; path=/; SameSite=Lax`;
-    }
-  }, [actorId]);
-
-  const actor = useMemo(
-    () => data?.employees.find((e) => e.id === actorId) ?? null,
-    [data, actorId]
-  );
+  const logout = async () => {
+    await apiFetch("/api/auth/logout", { method: "POST" });
+    queryClient.clear();
+    await refetch();
+  };
 
   return (
     <OperationalContext.Provider
       value={{
         context: data ?? null,
+        authenticated,
         isLoading,
         error: error as Error | null,
-        refetchContext: () => void refetch(),
+        refetchContext,
         actorId,
         actor,
-        setActorId,
+        logout,
         isOnline,
       }}
     >
@@ -136,4 +125,3 @@ export function useOperationalContext() {
   }
   return ctx;
 }
-

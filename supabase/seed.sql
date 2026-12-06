@@ -11,15 +11,16 @@ on conflict (id) do update set
   type = excluded.type,
   active = excluded.active;
 
--- 2. Employees (Nhân viên A inactive by default: nhân sự tương lai, không giả định đã đi làm)
+-- 2. Employees (Sang: 01, Như: 02, Hoàng: 06)
 insert into public.employees (id, display_name, active, employee_code, is_coordinator) values
-  ('22222222-2222-4222-8222-222222222201', 'Như', true, null, true),
-  ('22222222-2222-4222-8222-222222222202', 'Sang', true, null, false),
-  ('22222222-2222-4222-8222-222222222203', 'Hoàng', true, null, false),
+  ('22222222-2222-4222-8222-222222222201', 'Như', true, '02', true),
+  ('22222222-2222-4222-8222-222222222202', 'Sang', true, '01', false),
+  ('22222222-2222-4222-8222-222222222203', 'Hoàng', true, '06', false),
   ('22222222-2222-4222-8222-222222222204', 'Nhân viên A', false, null, false)
 on conflict (id) do update set
   display_name = excluded.display_name,
   active = excluded.active,
+  employee_code = coalesce(public.employees.employee_code, excluded.employee_code),
   is_coordinator = excluded.is_coordinator;
 
 -- 3. Employee locations (Sang phụ trách cả Bếp và Đất Đỏ — không tạo 2 tài khoản Sang)
