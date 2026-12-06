@@ -15,10 +15,19 @@ export function getSupabaseAdmin(): SupabaseClient {
     throw new Error("getSupabaseAdmin() chỉ được gọi ở phía server.");
   }
 
-  const url =
+  const rawUrl =
     process.env.SUPABASE_URL?.trim() ||
     process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
     "";
+  let url = rawUrl;
+  if (rawUrl) {
+    try {
+      // Strip any accidental trailing slash or /rest/v1 path so PostgREST never returns PGRST125
+      url = new URL(rawUrl).origin;
+    } catch {
+      url = rawUrl.replace(/\/+$/, "");
+    }
+  }
   const serviceRoleKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
     process.env.SUPABASE_SECRET_KEY?.trim() ||
