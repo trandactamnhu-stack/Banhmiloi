@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi">
-      <body className="min-h-screen antialiased">
+      <body className="h-full overflow-hidden antialiased">
         <AppProvider>{children}</AppProvider>
       </body>
     </html>
