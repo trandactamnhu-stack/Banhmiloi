@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
-import { handleApiError, jsonOk } from "@/lib/server/http";
+import { ApiHttpError, handleApiError, jsonOk } from "@/lib/server/http";
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +38,15 @@ export async function GET(req: NextRequest) {
       supabase.from("employees").select("id, display_name"),
     ]);
 
-    if (itemsRes.error || locsRes.error || balRes.error || movRes.error) {
-      throw new Error("Không thể tải dữ liệu hàng tồn.");
+    const firstErr = itemsRes.error || locsRes.error || balRes.error || movRes.error;
+    if (firstErr) {
+      const code = (firstErr as { code?: string }).code || "UNKNOWN";
+      console.error("[INVENTORY_DB_ERROR]", code, firstErr.message);
+      throw new ApiHttpError(
+        "INTERNAL",
+        `Lỗi tải hàng tồn (${code}): ${firstErr.message}`,
+        500
+      );
     }
 
     const empMap = new Map(
