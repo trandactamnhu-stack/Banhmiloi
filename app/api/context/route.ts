@@ -1,5 +1,5 @@
 import { getSupabaseAdmin } from "@/lib/server/supabase";
-import { handleApiError, jsonOk } from "@/lib/server/http";
+import { ApiHttpError, handleApiError, jsonOk } from "@/lib/server/http";
 import { getBusinessDateVN, DEFAULT_TIMEZONE } from "@/lib/time/vietnam";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +28,15 @@ export async function GET() {
         .order("start_local", { ascending: true }),
     ]);
 
-    if (empsRes.error || locsRes.error || empLocsRes.error || shiftsRes.error) {
-      throw new Error("Không thể tải cấu hình hệ thống.");
+    const firstErr =
+      empsRes.error || locsRes.error || empLocsRes.error || shiftsRes.error;
+    if (firstErr) {
+      const code = (firstErr as { code?: string }).code || "";
+      const hint =
+        code === "42P01" || firstErr.message?.includes("does not exist")
+          ? "Chưa chạy đủ 5 file SQL trên Supabase SQL Editor."
+          : `Lỗi kết nối Supabase (${code || "DB"}): kiểm tra lại SUPABASE_URL và SUPABASE_SERVICE_ROLE_KEY trên Vercel.`;
+      throw new ApiHttpError("INTERNAL", hint, 500);
     }
 
     return jsonOk({

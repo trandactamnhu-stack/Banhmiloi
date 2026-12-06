@@ -5,7 +5,6 @@ test.describe("Lõi Operations MVP — Core E2E Smoke", () => {
     page,
   }) => {
     await page.goto("/");
-    await expect(page.getByText("Chế độ Demo")).toBeVisible();
     await expect(page.getByRole("button", { name: "Thông báo" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Chọn nhân viên demo" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();

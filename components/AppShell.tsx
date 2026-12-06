@@ -106,17 +106,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="loi-shell">
-      {/* Compact Demo & Offline strip */}
-      <div className="px-3 py-1 text-[11px] bg-[#fff4d6] text-[#6d4506] border-b border-[#f3dfa6] flex items-center justify-between gap-2 flex-none">
-        <span>
-          <strong>Chế độ Demo</strong> · Chỉ dùng dữ liệu mẫu
-        </span>
-        {!isOnline ? (
-          <span className="font-bold text-[#b42336]">Mất kết nối mạng</span>
-        ) : (
-          <span className="text-[#7c5d26]">{context?.today || ""}</span>
-        )}
-      </div>
+      {/* Offline banner only when disconnected */}
+      {!isOnline && (
+        <div className="px-3 py-1 text-[11px] bg-[#ffe8e9] text-[#b42336] border-b border-[#f5c2c7] font-semibold text-center flex-none">
+          Đang mất kết nối mạng — thao tác chưa được lưu cho đến khi kết nối lại.
+        </div>
+      )}
 
       {/* Prototype Header: Brand left, Bell + Actor Selector right */}
       <header className="loi-header">
@@ -375,15 +370,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </Modal>
 
-      {/* Switch Demo Employee Modal */}
+      {/* Switch Employee Modal */}
       <Modal
         open={personOpen}
-        title="Chuyển nhân viên (Demo)"
+        title="Chọn nhân viên"
         onClose={() => setPersonOpen(false)}
       >
-        <p className="loi-muted mb-3">
-          Bộ chọn này chỉ mô phỏng người thao tác trong bản demo, không phải đăng nhập.
-        </p>
         <div className="space-y-2">
           {activeEmployees.map((emp) => (
             <button
