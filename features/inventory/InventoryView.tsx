@@ -227,6 +227,28 @@ export function InventoryView() {
     },
   });
 
+  const deleteBalanceMutation = useMutation({
+    mutationFn: (params: { itemId: string; locationId: string }) =>
+      apiFetch(
+        `/api/inventory?itemId=${encodeURIComponent(params.itemId)}&locationId=${encodeURIComponent(
+          params.locationId
+        )}`,
+        {
+          method: "DELETE",
+          actorId,
+        }
+      ),
+    onSuccess: () => {
+      setSelectedItem(null);
+      setBannerInfo("Đã xóa số liệu tồn kho tại cơ sở này.");
+      void queryClient.invalidateQueries({ queryKey: ["inventory"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard-inventory-low"] });
+    },
+    onError: (err) => {
+      setBannerError(err instanceof Error ? err.message : "Không thể xóa hàng tồn.");
+    },
+  });
+
   const createRestockTaskMutation = useMutation({
     mutationFn: (params: { item: InventoryItemRow; locId: string; locName: string }) =>
       apiFetch("/api/tasks", {
@@ -682,6 +704,32 @@ export function InventoryView() {
             >
               + Tạo yêu cầu mua / làm thêm cho món này
             </button>
+
+            {selectedLocBalance && (
+              <button
+                type="button"
+                disabled={deleteBalanceMutation.isPending}
+                onClick={() => {
+                  const locName =
+                    locations.find((l) => l.id === modalLocId)?.name || "";
+                  if (
+                    window.confirm(
+                      `Xóa số liệu tồn kho của "${selectedItem.name}" tại ${locName}?`
+                    )
+                  ) {
+                    deleteBalanceMutation.mutate({
+                      itemId: selectedItem.id,
+                      locationId: modalLocId,
+                    });
+                  }
+                }}
+                className="loi-btn-danger w-full"
+              >
+                {deleteBalanceMutation.isPending
+                  ? "Đang xóa..."
+                  : "Xóa tồn kho tại cơ sở này"}
+              </button>
+            )}
           </form>
         )}
       </Modal>

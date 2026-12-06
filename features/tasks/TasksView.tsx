@@ -273,6 +273,23 @@ export function TasksView() {
     },
   });
 
+  const deleteTaskMutation = useMutation({
+    mutationFn: (taskId: string) =>
+      apiFetch(`/api/tasks/${taskId}`, {
+        method: "DELETE",
+        actorId,
+      }),
+    onSuccess: () => {
+      setSelectedTask(null);
+      setBannerInfo("Đã xóa yêu cầu / sự cố.");
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+    onError: (err) => {
+      setBannerError(err instanceof Error ? err.message : "Không thể xóa công việc.");
+    },
+  });
+
   const linkChecklistMutation = useMutation({
     mutationFn: () => {
       if (!selectedTask) throw new Error("Thiếu dữ liệu.");
@@ -1061,6 +1078,26 @@ export function TasksView() {
                 )}
               </div>
             )}
+
+            {/* Delete task */}
+            <div className="pt-2 border-t border-[#edf0f3]">
+              <button
+                type="button"
+                disabled={deleteTaskMutation.isPending}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `Xóa vĩnh viễn "${selectedTask.title}"? Thao tác này không thể hoàn tác.`
+                    )
+                  ) {
+                    deleteTaskMutation.mutate(selectedTask.id);
+                  }
+                }}
+                className="loi-btn-danger w-full"
+              >
+                {deleteTaskMutation.isPending ? "Đang xóa..." : "Xóa yêu cầu / sự cố"}
+              </button>
+            </div>
           </div>
         )}
       </Modal>

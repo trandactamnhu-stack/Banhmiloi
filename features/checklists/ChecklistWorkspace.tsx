@@ -516,9 +516,25 @@ export function ChecklistWorkspace({ direction }: Props) {
   }, [catalogData, itemQuery]);
 
   const handleQuickTick = (item: ChecklistItemView, step: StepType, stepObj: ChecklistStep) => {
-    // If already DONE or SHORT, open modal so user can edit qty/location, report shortage, or uncheck cleanly
-    if (stepObj.state !== "PENDING") {
-      openItemModal(item, "STEP", step, stepObj.state === "SHORT" ? "SHORT" : "DONE");
+    // Nếu đang báo thiếu (SHORT), mở modal để xem/cập nhật chi tiết
+    if (stepObj.state === "SHORT") {
+      openItemModal(item, "STEP", step, "SHORT");
+      return;
+    }
+
+    // Nếu đã tick (DONE) -> untick 1 chạm về PENDING (tự hoàn trả tồn kho nếu là PICKUP/RETURN)
+    if (stepObj.state === "DONE") {
+      stepMutation.mutate({
+        checklistItemId: item.id,
+        step,
+        state: "PENDING",
+        actualQty: null,
+        locationNote: null,
+        note: "",
+        expectedVersion: stepObj.version,
+        expectedItemVersion: item.version,
+        requestId: createRequestId(),
+      });
       return;
     }
 

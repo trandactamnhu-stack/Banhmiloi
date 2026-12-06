@@ -1,6 +1,9 @@
 import type { NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
+import { requireDemoActor } from "@/lib/server/actor";
 import { ApiHttpError, handleApiError, jsonOk } from "@/lib/server/http";
+import { writeActivityLog } from "@/lib/server/notifications";
+import { uuidSchema } from "@/lib/validation/schemas";
 
 export const dynamic = "force-dynamic";
 
@@ -142,6 +145,49 @@ export async function GET(req: NextRequest) {
       items,
       movements,
     });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const actor = await requireDemoActor(req);
+    const { searchParams } = new URL(req.url);
+    const itemId = uuidSchema.parse(searchParams.get("itemId"));
+    const locationIdParam = searchParams.get("locationId");
+    const locationId = locationIdParam ? uuidSchema.parse(locationIdParam) : null;
+
+    const supabase = getSupabaseAdmin();
+
+    let query = supabase
+      .from("inventory_balances")
+      .select("*")
+      .eq("item_id", itemId);
+    if (locationId) query = query.eq("location_id", locationId);
+    const { data: beforeRows } = await query;
+
+    let delQuery = supabase
+      .from("inventory_balances")
+      .delete()
+      .eq("item_id", itemId);
+    if (locationId) delQuery = delQuery.eq("location_id", locationId);
+
+    const { error } = await delQuery;
+    if (error) {
+      throw new ApiHttpError("INTERNAL", "Không thể xóa dữ liệu hàng tồn.", 500);
+    }
+
+    await writeActivityLog({
+      actorId: actor.id,
+      entityType: "inventory_balance",
+      entityId: itemId,
+      action: "DELETED",
+      before: beforeRows ?? [],
+      after: null,
+    });
+
+    return jsonOk({ deleted: true });
   } catch (err) {
     return handleApiError(err);
   }
