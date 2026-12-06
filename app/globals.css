@@ -90,12 +90,8 @@ textarea:focus-visible {
 }
 
 .loi-page-sticky {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  margin: 0 -12px 8px;
-  padding: 8px 12px 6px;
-  background: #f4f6f8;
+  padding: 8px 0 6px;
+  margin-bottom: 8px;
   border-bottom: 1px solid #e2e8f0;
 }
 
@@ -105,8 +101,8 @@ textarea:focus-visible {
   }
 
   .loi-page-sticky {
-    margin: 0 -20px 10px;
-    padding: 10px 20px 8px;
+    padding: 10px 0 8px;
+    margin-bottom: 10px;
   }
 }
 
