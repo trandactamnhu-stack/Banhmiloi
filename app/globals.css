@@ -60,11 +60,11 @@ textarea:focus-visible {
 }
 
 .loi-header {
-  height: 54px;
+  height: calc(54px + env(safe-area-inset-top));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px;
+  padding: env(safe-area-inset-top) 14px 0;
   flex: none;
   position: relative;
   z-index: 30;
